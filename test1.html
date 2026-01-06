@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Virtual Notepad - Multilingual + Math OCR</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+    font-family:Inter,Arial,Helvetica,sans-serif;
+    height:100vh;
+    display:flex;
+    flex-direction:column;
+    background:#fafafa}
+.toolbar{
+    display:flex;
+    align-items:center;
+    padding:10px 12px;
+    background:linear-gradient(180deg,#fff,#fbfbfb);
+    border-bottom:1px solid #e6e6e6;gap:12px}
+.colors{
+    display:flex;
+    gap:8px;
+    margin-right:8px;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    padding-bottom:4px}
+.colors::-webkit-scrollbar{height:8px}
+.colors::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.08);border-radius:6px}
+.color-btn{
+    width:30px;
+    height:30px;
+    border-radius:6px;
+    border:2px solid transparent;
+    cursor:pointer;
+    box-shadow:0 1px 0 rgba(0,0,0,0.05);
+    transition:transform .12s ease, box-shadow .12s ease;
+    position:relative
+}
+.color-btn:hover{
+    transform:translateY(-2px);
+    box-shadow:0 4px 8px rgba(0,0,0,0.08)}
+.color-btn.active{
+    outline:3px solid rgba(0,0,0,0.12);
+    transform:scale(1.06)}
+.more-btn{
+    width:30px;
+    height:30px;
+    border-radius:6px;
+    border:1px dashed #bbb;
+    background:#fff;color:#333;
+    font-weight:700;
+    cursor:pointer}
+.more-btn:hover{background:#f7f7f7}
+#colorPicker{display:none}
+.remove-swatch{
+    position:absolute;
+    top:-6px;
+    right:-6px;
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:rgba(0,0,0,0.65);
+    color:#fff;
+    font-size:12px;
+    line-height:18px;
+    text-align:center;
+    cursor:pointer;
+    display:none}
+.color-btn:hover .remove-swatch{display:block}
+.tools{
+    display:flex;
+    gap:12px;
+    align-items:center}
+.tool-group{
+    display:flex;
+    gap:8px;
+    align-items:center}
+.tools button{
+    padding:6px 10px;
+    border-radius:6px;
+    border:1px solid #ddd;
+    background:#fff;cursor:pointer;
+    box-shadow:0 1px 0 rgba(0,0,0,0.03)}
+.tools button.active{
+    background:#f0f6ff;
+    border-color:#cfe0ff}
+.text-btn{padding:8px 12px;border-radius:8px;border:1px solid #ddd;background:#fff;cursor:pointer;font-weight:600}
+.text-btn:hover{background:#f6f8fb}
+.size-group label{
+    font-size:13px;
+    color:#333;margin-right:6px}
+#sizeRange{width:110px}
+#sizeValue{
+    display:inline-block;
+    width:28px;
+    text-align:center;
+    font-weight:600}
+.canvas-wrap{flex:1;position:relative}
+#pages-bar{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    padding:8px 12px;
+    border-top:1px solid #eee;
+    background:linear-gradient(180deg,#fbfbfb,#fff);}
+.page-controls{display:flex;align-items:center;gap:8px}
+.page-controls button{padding:6px 8px;border-radius:6px;border:1px solid #ddd;background:#fff;cursor:pointer}
+.page-controls #pageIndicator{font-weight:600;margin:0 6px}
+.thumbnails{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.thumb{
+    width:84px;height:60px;border:1px solid #ddd;border-radius:6px;overflow:hidden;background:#fff;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.04);
+    position:relative}
+.thumb canvas{width:100%;height:100%;display:block}
+.thumb-label{position:absolute;left:0;right:0;bottom:-20px;text-align:center;font-size:12px;color:#333;background:transparent}
+.thumb.selected{outline:2px solid #2b7cff}
+#canvas{
+    width:100%;
+    height:100%;
+    display:block;
+    touch-action:none;
+    background:#fff}
+.hidden{display:none}
+
+/* OCR panel */
+#ocr-panel{
+    margin-left:12px;
+    padding:6px 10px;
+    border-left:1px solid #e3e3e3;
+    display:flex;
+    align-items:center;
+    gap:8px;
+}
+#ocrStatus{
+    font-size:12px;
+    color:#666;
+    max-width:260px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+}
+#ocrLang{
+    font-size:12px;
+    padding:4px 6px;
+    border-radius:4px;
+    border:1px solid #ddd;
+    background:#fff;
+}
+#ocrType{
+    font-size:12px;
+    padding:4px 6px;
+    border-radius:4px;
+    border:1px solid #ddd;
+    background:#fff;
+}
+#ocrOutputModal{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.35);
+    display:none;
+    align-items:center;
+    justify-content:center;
+    z-index:9999;
+}
+#ocrOutputModal .inner{
+    background:#fff;
+    max-width:700px;
+    width:90%;
+    max-height:80vh;
+    border-radius:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.2);
+    display:flex;
+    flex-direction:column;
+}
+#ocrOutputModal header{
+    padding:10px 14px;
+    border-bottom:1px solid #eee;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+}
+#ocrOutputModal header h2{
+    font-size:15px;
+}
+#ocrOutputModal header button{
+    border:none;
+    background:transparent;
+    font-size:18px;
+    cursor:pointer;
+}
+#ocrText{
+    padding:12px 14px;
+    font-family:monospace;
+    font-size:13px;
+    white-space:pre-wrap;
+    overflow:auto;
+}
+
+/* Small helper text for Meet usage */
+#meetHint{
+    font-size:11px;
+    color:#777;
+    margin-left:6px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="toolbar" id="toolbar">
+  <div class="colors" id="palette">
+    <button class="color-btn" data-color="#000000" style="background:#000"></button>
+    <button class="color-btn" data-color="#444444" style="background:#444"></button>
+    <button class="color-btn" data-color="#FF5722" style="background:#ff5722"></button>
+    <button class="color-btn" data-color="#FF0000" style="background:#f00"></button>
+    <button class="color-btn" data-color="#E91E63" style="background:#e91e63"></button>
+    <button class="color-btn" data-color="#9C27B0" style="background:#9c27b0"></button>
+    <button class="color-btn" data-color="#3F51B5" style="background:#3f51b5"></button>
+    <button class="color-btn" data-color="#2196F3" style="background:#2196f3"></button>
+    <button class="color-btn" data-color="#009688" style="background:#009688"></button>
+    <button class="color-btn" data-color="#4CAF50" style="background:#4caf50"></button>
+    <button class="color-btn" data-color="#FFEB3B" style="background:#ffeb3b;border:1px solid #ccc"></button>
+    <button id="moreColors" class="more-btn">+</button>
+    <input type="color" id="colorPicker">
+  </div>
+
+  <div class="tools">
+    <div class="tool-group">
+        <button id="eraser" class="text-btn">Eraser</button>
+        <button id="undo" class="text-btn">Undo</button>
+        <button id="redo" class="text-btn">Redo</button>
+      </div>
+    <div class="tool-group size-group">
+      <label for="sizeRange">Pen</label>
+      <input id="sizeRange" type="range" min="1" max="40" value="3">
+      <span id="sizeValue">3</span>
+    </div>
+    <div class="tool-group">
+      <button id="clear" class="text-btn">Clear</button>
+      <button id="exit" class="text-btn">Exit</button>
+    </div>
+  </div>
+
+  <!-- OCR controls -->
+  <div id="ocr-panel">
+      <select id="ocrLang">
+        <!-- Script codes aligned with Tesseract 4.x: latin, deva, telu, mlym, knda, taml. [web:22] -->
+        <option value="eng" selected>English</option>
+        <option value="hin">Hindi (hin / Devanagari)</option>
+        <option value="tel">Telugu (tel / telu)</option>
+        <option value="mal">Malayalam (mal / mlym)</option>
+        <option value="kan">Kannada (kan / knda)</option>
+        <option value="tam">Tamil (tam / taml)</option>
+        <option value="eng+hin">English + Hindi</option>
+        <option value="eng+hin+tel">Eng + Hin + Tel</option>
+      </select>
+      <select id="ocrType">
+        <option value="text" selected>Text OCR (Tesseract)</option>
+        <option value="math">Math+Text OCR (Mathpix)</option>
+      </select>
+      <button id="ocrCurrentPage" class="text-btn">OCR Page</button>
+      <span id="ocrStatus"></span>
+      <span id="meetHint">Tip: share this tab in Google Meet and click “OCR Page” as you write.</span>
+  </div>
+</div>
+
+<div class="pages-bar" id="pages-bar">
+  <div class="page-controls">
+    <button id="prevPage">‹</button>
+    <span id="pageIndicator">1 / 1</span>
+    <button id="nextPage">›</button>
+    <button id="newPage">+ New</button>
+    <button id="dupPage">⧉</button>
+    <button id="renamePage">✎</button>
+    <button id="delPage">🗑</button>
+  </div>
+  <div id="thumbnails" class="thumbnails"></div>
+</div>
+
+<div class="canvas-wrap" id="canvas-wrap">
+  <canvas id="canvas"></canvas>
+</div>
+
+<!-- OCR output modal -->
+<div id="ocrOutputModal">
+  <div class="inner">
+    <header>
+      <h2>Recognized Text / Math (OCR)</h2>
+      <button id="closeOcrModal">&times;</button>
+    </header>
+    <div id="ocrText"></div>
+  </div>
+</div>
+
+<!-- Tesseract.js -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script> <!-- [web:1][web:22] -->
+
+<script>
+(function(){
+  const canvas = document.getElementById('canvas');
+  const wrap = document.getElementById('canvas-wrap');
+  const colorButtons = Array.from(document.querySelectorAll('.color-btn'));
+  const eraserBtn=document.getElementById('eraser');
+  const clearBtn=document.getElementById('clear');
+  const exitBtn=document.getElementById('exit');
+  const undoBtn=document.getElementById('undo');
+  const redoBtn=document.getElementById('redo');
+  const sizeRange=document.getElementById('sizeRange');
+  const sizeValue=document.getElementById('sizeValue');
+  const moreBtn=document.getElementById('moreColors');
+  const colorPicker=document.getElementById('colorPicker');
+
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});
+  let drawing=false,last={x:0,y:0};
+  let color='#000',lineWidth=3,eraser=false;
+  let history=[],historyIndex=-1,HISTORY_LIMIT=30;
+
+  let pages=[],currentPage=0,pagesNames=[];
+  const prevPageBtn=document.getElementById('prevPage');
+  const nextPageBtn=document.getElementById('nextPage');
+  const newPageBtn=document.getElementById('newPage');
+  const thumbnails=document.getElementById('thumbnails');
+  const pageIndicator=document.getElementById('pageIndicator');
+
+  // OCR elements
+  const ocrBtn = document.getElementById('ocrCurrentPage');
+  const ocrStatus = document.getElementById('ocrStatus');
+  const ocrLang = document.getElementById('ocrLang');
+  const ocrType = document.getElementById('ocrType');
+  const ocrModal = document.getElementById('ocrOutputModal');
+  const ocrText = document.getElementById('ocrText');
+  const closeOcrModal = document.getElementById('closeOcrModal');
+
+  // -------- existing functions (drawing, paging, undo/redo) --------
+
+  function snapshotCurrentPage(){
+    const exportCanvas=document.createElement('canvas');
+    exportCanvas.width=canvas.width;
+    exportCanvas.height=canvas.height;
+    const ectx=exportCanvas.getContext('2d');
+    ectx.setTransform(1,0,0,1,0,0);
+    ectx.clearRect(0,0,exportCanvas.width,exportCanvas.height);
+    ectx.drawImage(canvas,0,0,canvas.width,canvas.height,0,0,exportCanvas.width,exportCanvas.height);
+    return exportCanvas.toDataURL('image/png');
+  }
+
+  function loadPage(index){
+    if(index<0 || index>=pages.length) return;
+    try{ if(index!==currentPage && pages[currentPage]!==undefined){pages[currentPage]=snapshotCurrentPage();}}catch(e){}
+    currentPage=index;
+    const dataUrl=pages[currentPage];
+    if(dataUrl){
+      const img=new Image();
+      img.onload=()=>{
+        ctx.save();
+        ctx.setTransform(1,0,0,1,0,0);
+        ctx.clearRect(0,0,canvas.width,canvas.height);
+        ctx.drawImage(img,0,0,img.width,img.height,0,0,canvas.width,canvas.height);
+        ctx.restore();
+        history=[];historyIndex=-1;pushHistory();
+        updateThumbnails();updateUndoRedo();updatePageIndicator();
+      };
+      img.src=dataUrl;
+    } else {clearCanvas();history=[];historyIndex=-1;pushHistory();updateUndoRedo();updatePageIndicator();updateThumbnails();}
+  }
+
+  function newPage(){
+    try{pages[currentPage]=snapshotCurrentPage();}catch(e){}
+    const blank=document.createElement('canvas');
+    blank.width=canvas.width;blank.height=canvas.height;
+    blank.getContext('2d').fillRect(0,0,blank.width,blank.height);
+    const blankData=blank.toDataURL('image/png');
+    pages.push(blankData);
+    pagesNames.push('Page '+pages.length);
+    currentPage=pages.length-1;
+    clearCanvas();
+    history=[];historyIndex=-1;pushHistory();
+    updateUndoRedo();updatePageIndicator();updateThumbnails();
+  }
+
+  function updatePageIndicator(){
+    pageIndicator.textContent=(currentPage+1)+' / '+Math.max(1,pages.length);
+  }
+
+  function updateThumbnails(){
+    thumbnails.innerHTML='';
+    pages.forEach((data,idx)=>{
+      const slot=document.createElement('div');
+      slot.className='thumb';
+      const tcan=document.createElement('canvas');
+      tcan.width=168;tcan.height=120;
+      slot.appendChild(tcan);
+      const label=document.createElement('div');
+      label.className='thumb-label';
+      label.textContent=pagesNames[idx] || ('Page '+(idx+1));
+      slot.appendChild(label);
+      thumbnails.appendChild(slot);
+      const tctx=tcan.getContext('2d');
+      if(data){
+        const img=new Image();
+        img.onload=()=>tctx.drawImage(img,0,0,img.width,img.height,0,0,tcan.width,tcan.height);
+        img.src=data;
+      }
+      slot.addEventListener('click',()=>loadPage(idx));
+      slot.classList.toggle('selected',idx===currentPage);
+    });
+  }
+
+  function resizeCanvas(){
+    const dpr=window.devicePixelRatio || 1;
+    const rect=wrap.getBoundingClientRect();
+    const cssW=Math.round(rect.width),cssH=Math.round(rect.height);
+    const tmp=document.createElement('canvas');
+    tmp.width=canvas.width;tmp.height=canvas.height;
+    tmp.getContext('2d').drawImage(canvas,0,0);
+    canvas.width=Math.round(cssW*dpr);
+    canvas.height=Math.round(cssH*dpr);
+    canvas.style.width=cssW+'px';
+    canvas.style.height=cssH+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(tmp,0,0,tmp.width,tmp.height,0,0,cssW,cssH);
+    ctx.lineCap='round';
+    ctx.lineJoin='round';
+  }
+
+  window.addEventListener('resize',()=>{
+    const tmp=document.createElement('canvas');
+    tmp.width=canvas.width;tmp.height=canvas.height;
+    tmp.getContext('2d').drawImage(canvas,0,0);
+    resizeCanvas();
+    ctx.drawImage(tmp,0,0);
+  });
+
+  function setColor(c){
+    color=c;eraser=false;
+    ctx.globalCompositeOperation='source-over';
+    updateActiveButton();
+    localStorage.setItem('vn_color',color);
+  }
+
+  function setEraser(on){
+    eraser=!!on;
+    ctx.globalCompositeOperation=eraser?'destination-out':'source-over';
+    updateActiveButton();
+  }
+
+  function updateActiveButton(){
+    colorButtons.forEach(b=>b.classList.toggle('active',b.dataset.color===color && !eraser));
+    eraserBtn.classList.toggle('active',eraser);
+  }
+
+  colorButtons.forEach(btn=>{
+    attachRemovable(btn);
+    btn.addEventListener('click',()=>setColor(btn.dataset.color));
+  });
+
+  if(moreBtn && colorPicker){
+    moreBtn.addEventListener('click',()=>colorPicker.click());
+    colorPicker.addEventListener('input',e=>{
+      const c=e.target.value;
+      const btn=document.createElement('button');
+      btn.className='color-btn';
+      btn.dataset.color=c;
+      btn.style.background=c;
+      moreBtn.parentNode.insertBefore(btn,moreBtn);
+      colorButtons.push(btn);
+      attachRemovable(btn);
+      btn.addEventListener('click',()=>setColor(c));
+      setColor(c);
+      resizeCanvas();
+    });
+  }
+  function attachRemovable(btn){
+    if(btn._removeAttached) return;
+    btn._removeAttached=true;
+    const rem=document.createElement('span');
+    rem.className='remove-swatch';
+    rem.textContent='×';
+    btn.appendChild(rem);
+    rem.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(!confirm('Remove this color?')) return;
+      const col=btn.dataset.color;
+      const idx=colorButtons.indexOf(btn);
+      if(idx!=-1) colorButtons.splice(idx,1);
+      btn.remove();
+      if(color===col){
+        const next=colorButtons[0];
+        setColor(next?next.dataset.color:'#000');
+      }
+      resizeCanvas();
+    });
+  }
+
+  eraserBtn.addEventListener('click',()=>setEraser(!eraser));
+  if(prevPageBtn) prevPageBtn.addEventListener('click',()=>currentPage>0 && loadPage(currentPage-1));
+  if(nextPageBtn) nextPageBtn.addEventListener('click',()=>currentPage<pages.length-1 && loadPage(currentPage+1));
+  if(newPageBtn) newPageBtn.addEventListener('click',()=>newPage());
+
+  document.getElementById('dupPage').addEventListener('click',()=>{
+    pages[currentPage]=snapshotCurrentPage();
+    const copy=pages[currentPage];
+    pages.splice(currentPage+1,0,copy);
+    pagesNames.splice(currentPage+1,0,(pagesNames[currentPage]||("Page "+(currentPage+1)))+" (copy)");
+    loadPage(currentPage+1);
+  });
+
+  document.getElementById('delPage').addEventListener('click',()=>{
+    if(!confirm('Delete this page?')) return;
+    pages.splice(currentPage,1);
+    pagesNames.splice(currentPage,1);
+    if(pages.length===0){
+      clearCanvas();
+      const i=snapshotCurrentPage();
+      pages.push(i);pagesNames.push('Page 1');currentPage=0;
+      updateThumbnails();updatePageIndicator();return;
+    }
+    loadPage(Math.min(currentPage,pages.length-1));
+  });
+
+  document.getElementById('renamePage').addEventListener('click',()=>{
+    const name=prompt('Page name:',pagesNames[currentPage]||('Page '+(currentPage+1)));
+    if(name!==null){pagesNames[currentPage]=name;updateThumbnails();}
+  });
+
+  function pushHistory(){
+    try{
+      const data=canvas.toDataURL('image/png');
+      if(historyIndex<history.length-1) history=history.slice(0,historyIndex+1);
+      history.push(data);
+      if(history.length>HISTORY_LIMIT) history.shift();
+      historyIndex=history.length-1;
+      updateUndoRedo();
+    }catch(e){}
+  }
+
+  function clearCanvas(){
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.restore();
+  }
+
+  clearBtn.addEventListener('click',()=>{
+    if(!confirm('Clear the canvas?')) return;
+    clearCanvas();pushHistory();
+  });
+
+  exitBtn.addEventListener('click',()=>{
+    if(!confirm('Exit writing mode?')) return;
+    document.body.innerHTML='<div style="padding:20px;font-family:Inter,Arial;">Canvas closed.</div>';
+  });
+
+  undoBtn.addEventListener('click',()=>{
+    if(historyIndex>0){historyIndex--;restore(history[historyIndex]);updateUndoRedo();}
+  });
+  redoBtn.addEventListener('click',()=>{
+    if(historyIndex<history.length-1){historyIndex++;restore(history[historyIndex]);updateUndoRedo();}
+  });
+
+  function updateUndoRedo(){
+    undoBtn.disabled=historyIndex<=0;
+    redoBtn.disabled=historyIndex>=history.length-1;
+  }
+
+  function restore(dataUrl){
+    const img=new Image();
+    img.onload=()=>{
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,img.width,img.height,0,0,canvas.width,canvas.height);
+      ctx.restore();
+    };
+    img.src=dataUrl;
+  }
+
+  function getPointerPos(e){
+    const rect=canvas.getBoundingClientRect();
+    const t=e.touches?e.touches[0]:e;
+    return {x:t.clientX-rect.left,y:t.clientY-rect.top};
+  }
+
+  function start(e){e.preventDefault();drawing=true;last=getPointerPos(e);}
+  function move(e){
+    if(!drawing) return;
+    e.preventDefault();
+    const p=getPointerPos(e);
+    ctx.save();
+    ctx.lineWidth=eraser?Math.max(8,lineWidth*3):lineWidth;
+    ctx.strokeStyle=color;
+    ctx.beginPath();
+    ctx.moveTo(last.x,last.y);
+    ctx.lineTo(p.x,p.y);
+    ctx.stroke();
+    ctx.restore();
+    last=p;
+  }
+  function stop(){if(!drawing) return;drawing=false;setTimeout(pushHistory,0);}
+  canvas.addEventListener('mousedown',start);
+  window.addEventListener('mousemove',move);
+  window.addEventListener('mouseup',stop);
+  canvas.addEventListener('touchstart',start,{passive:false});
+  window.addEventListener('touchmove',move,{passive:false});
+  window.addEventListener('touchend',stop);
+
+  const savedColor=localStorage.getItem('vn_color');
+  const savedSize=parseInt(localStorage.getItem('vn_size'),10);
+  if(savedColor) color=savedColor;
+  if(!isNaN(savedSize)) lineWidth=savedSize;
+  sizeRange.value=lineWidth;
+  sizeValue.textContent=lineWidth;
+
+  resizeCanvas();
+  pages=[];
+  clearCanvas();
+  pages.push(snapshotCurrentPage());
+  pagesNames.push('Page 1');
+  currentPage=0;
+  updateThumbnails();
+  updatePageIndicator();
+  pushHistory();
+  setColor(color||'#000');
+
+  sizeRange.addEventListener('input',()=>{
+    lineWidth=parseInt(sizeRange.value,10);
+    sizeValue.textContent=lineWidth;
+    localStorage.setItem('vn_size',lineWidth);
+  });
+
+  // -------- OCR logic (multilingual + math) --------
+
+  async function runTesseractOcr(blob, lang) {
+    // For best Indic accuracy, configure Tesseract.js to use indic-ocr tessdata if self-hosted. [web:21][web:22]
+    const { data:{ text } } = await Tesseract.recognize(
+      blob,
+      lang,
+      {
+        logger: m => console.log(m)
+      }
+    );
+    return text;
+  }
+
+  async function runMathpixOcr(dataUrl) {
+    // High-accuracy math + text OCR via Mathpix Convert API. [web:26][web:45][web:49]
+    const appId = "YOUR_MATHPIX_APP_ID";   // TODO: set real values
+    const appKey = "YOUR_MATHPIX_APP_KEY"; // TODO: set real values
+    if(appId === "YOUR_MATHPIX_APP_ID"){
+      throw new Error("Set Mathpix APP_ID/APP_KEY in runMathpixOcr()");
+    }
+    const resp = await fetch("https://api.mathpix.com/v3/text", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "app_id": appId,
+        "app_key": appKey
+      },
+      body: JSON.stringify({
+        src: dataUrl,
+        ocr: ["math","text"],
+        formats: ["text","latex_styled"],
+        confidence_threshold: 0.4
+      })
+    });
+    if(!resp.ok){
+      const t = await resp.text();
+      throw new Error("Mathpix HTTP error: " + resp.status + " " + t);
+    }
+    const json = await resp.json();
+    let out = "";
+    if(json.text) out += "Plain text:\n" + json.text + "\n\n";
+    if(json.latex_styled) out += "LaTeX:\n" + json.latex_styled;
+    return out || "(No math/text detected)";
+  }
+
+  async function runOcrOnCurrentPage(){
+    try{
+      const lang = ocrLang.value;
+      const ocrMode = ocrType.value;
+      ocrStatus.textContent = (ocrMode === "math")
+        ? "Running Math+Text OCR…"
+        : "Running OCR…";
+      ocrBtn.disabled = true;
+
+      const dataUrl = snapshotCurrentPage();
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+
+      let resultText = "";
+      if(ocrMode === "math"){
+        resultText = await runMathpixOcr(dataUrl);
+      } else {
+        resultText = await runTesseractOcr(blob, lang);
+      }
+
+      ocrText.textContent = resultText || "(No text detected)";
+      ocrModal.style.display = "flex";
+      ocrStatus.textContent = "OCR done";
+    } catch(err){
+      console.error(err);
+      ocrStatus.textContent = "OCR failed";
+      alert("OCR error: "+(err && err.message ? err.message : err));
+    } finally{
+      ocrBtn.disabled = false;
+      setTimeout(()=>{
+        if(ocrStatus.textContent==="OCR done" || ocrStatus.textContent==="OCR failed"){
+          ocrStatus.textContent="";
+        }
+      }, 4000);
+    }
+  }
+
+  ocrBtn.addEventListener('click', runOcrOnCurrentPage);
+  closeOcrModal.addEventListener('click', ()=>{ ocrModal.style.display="none"; });
+  ocrModal.addEventListener('click', (e)=>{ if(e.target===ocrModal) ocrModal.style.display="none"; });
+
+})();
+</script>
+
+</body>
+</html>
